@@ -27,6 +27,8 @@ line='[ -f ~/.mco-workflow.zsh ] && source ~/.mco-workflow.zsh'
 if grep -qF "$line" "$HOME/.zshrc" 2>/dev/null; then
   log_info "source line already in ~/.zshrc"
 else
+  # Keep the directive on its own line when the file does not end with a newline.
+  if [ -s "$HOME/.zshrc" ] && [ -n "$(tail -c 1 "$HOME/.zshrc")" ]; then echo >> "$HOME/.zshrc"; fi
   echo "$line" >> "$HOME/.zshrc"
   log_ok "added source line to ~/.zshrc"
 fi

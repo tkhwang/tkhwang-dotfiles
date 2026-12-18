@@ -5,6 +5,9 @@
 function cd {
   builtin cd "$@" || return
   # 터미널에서 직접 칠 때만 목록 표시(스크립트·파이프·Claude Code 셸에서는 생략)
-  [[ -t 1 && -z $CLAUDECODE ]] && { pwd; eza -lF; }
+  if [[ -t 1 && -z $CLAUDECODE ]]; then
+    pwd
+    if (( $+commands[eza] )); then eza -lF; else ls -lF; fi
+  fi
   return 0
 }

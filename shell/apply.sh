@@ -25,28 +25,37 @@ fi
 
 touch "$zshrc"
 
-# Drop the inline cd function and its comments from ~/.zshrc (one-line or multi-line form).
-if grep -qE '^function cd[[:space:]]*\{' "$zshrc"; then
+# Drop the inline cd function (one-line or multi-line form) and the comment lines right above it.
+# The block must end on a "}" line at column 0 within 30 lines; otherwise ~/.zshrc is left untouched.
+start_line="$(grep -nE '^function cd[[:space:]]*\{' "$zshrc" | head -1 | cut -d: -f1 || true)"
+if [ -n "$start_line" ]; then
+  end_line="$(awk -v s="$start_line" '
+    NR == s { if ($0 ~ /\}[[:space:]]*(#.*)?$/) { print NR; exit } next }
+    NR > s && /^\}[[:space:]]*(#.*)?$/ { print NR; exit }
+    NR > s + 30 { exit }
+  ' "$zshrc")"
+  if [ -z "$end_line" ]; then
+    log_fail "inline cd function at ~/.zshrc:$start_line has no closing \"}\" at column 0; remove it by hand"
+    exit 1
+  fi
+  first_line="$start_line"
+  while [ "$first_line" -gt 1 ] && sed -n "$((first_line - 1))p" "$zshrc" | grep -qE '^# Display the current path( after changing the directory \(cd\)\.)?$'; do
+    first_line=$((first_line - 1))
+  done
   cp "$zshrc" "$zshrc.bak-$stamp"
   tmp="$(mktemp)"
-  awk '
-    /^# Display the current path( after changing the directory \(cd\)\.)?$/ { next }
-    !in_cd && /^function cd[[:space:]]*\{/ {
-      if ($0 !~ /\}[[:space:]]*$/) in_cd = 1
-      next
-    }
-    in_cd { if ($0 ~ /^\}[[:space:]]*$/) in_cd = 0; next }
-    { print }
-  ' "$zshrc" > "$tmp"
+  sed "${first_line},${end_line}d" "$zshrc" > "$tmp"
   cat "$tmp" > "$zshrc"
   rm -f "$tmp"
-  log_ok "removed inline cd function from ~/.zshrc (backup: $zshrc.bak-$stamp)"
+  log_ok "removed inline cd function from ~/.zshrc:$first_line-$end_line (backup: $zshrc.bak-$stamp)"
 fi
 
 line='[ -f ~/.tkhwang-shell.zsh ] && source ~/.tkhwang-shell.zsh'
 if grep -qF "$line" "$zshrc"; then
   log_info "source line already in ~/.zshrc"
 else
+  # Keep the directive on its own line when the file does not end with a newline.
+  if [ -s "$zshrc" ] && [ -n "$(tail -c 1 "$zshrc")" ]; then echo >> "$zshrc"; fi
   echo "$line" >> "$zshrc"
   log_ok "added source line to ~/.zshrc"
 fi
