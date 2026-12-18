@@ -67,6 +67,26 @@ mco-code-review codex,grok main --plan plans/auth.md  # review git diff vs base 
 
 `-n` = dry-run; other `--xxx` flags pass through to mco. File args accept a partial name (`insight`, `insight precedence`): one match runs directly, several open fzf (terminal) or list candidates (non-interactive). Artifacts go to `reports/mco/<task-id>/`.
 
+## Coding agent status lines
+
+Status line settings of coding agents live in [`statusline/`](statusline/), one folder per agent. Only the status line part of each config file is stored, and `apply` replaces only that part, so the rest of the config (projects, trust, MCP, …) stays machine-local. Scripts are copied as whole files.
+
+| agent  | config part (repo file)                                      | script                                            |
+| ------ | ------------------------------------------------------------ | ------------------------------------------------- |
+| claude | `.statusLine` in `~/.claude/settings.json` (`statusline.json`) | `~/.claude/statusline-command.sh`                 |
+| codex  | `[tui] status_line*` in `~/.codex/config.toml` (`statusline.toml`) | — (built-in items)                                |
+| grok   | `[ui.status_line]` in `~/.grok/config.toml` (`statusline.toml`) | `~/.grok/statusline.sh`                           |
+
+```bash
+./statusline/statusline.sh backup [claude|codex|grok ...]   # ~ -> repo
+./statusline/statusline.sh apply  [claude|codex|grok ...]   # repo -> ~, changed files saved as .bak-<timestamp>
+./statusline/statusline.sh diff   [claude|codex|grok ...]   # repo vs ~
+```
+
+No agent name means every agent. Needs `jq`.
+
+Claude's `statusLine` points to the Workbranch Companion wrapper (`~/Library/Application Support/dev.tkhwang.workbranch.companion/claude-statusline.sh`), which records rate limits and then runs `bash ~/.claude/statusline-command.sh`. The wrapper is installed by the app (Settings > Claude Limits), so it is not stored here; on a machine without the app, point `statusLine.command` at `bash ~/.claude/statusline-command.sh` instead.
+
 ## Font
 
 * install [programming fonts](https://github.com/mhartington/dotfiles/tree/main/config/fonts)
