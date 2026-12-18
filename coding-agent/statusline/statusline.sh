@@ -10,6 +10,7 @@
 set -euo pipefail
 
 repo_dir="$(cd "$(dirname "$0")" && pwd)"
+. "$repo_dir/../../lib/log.sh"
 agents="claude codex grok"
 stamp="$(date +%Y%m%d-%H%M%S)"
 
@@ -156,7 +157,7 @@ has_live_fragment() {
 save_bak() {
   local bak="$1.bak-$stamp"
   cp -p "$1" "$bak"
-  echo "  saved $bak"
+  log_info "saved $bak"
 }
 
 # --- commands -----------------------------------------------------------------
@@ -167,25 +168,25 @@ backup_one() {
     live_fragment >"$tmp"
     mkdir -p "$(dirname "$frag")"
     if [ -f "$frag" ] && cmp -s "$tmp" "$frag"; then
-      echo "[$name] $(rel "$frag") unchanged"
+      log_info "$name: $(rel "$frag") unchanged"
       rm -f "$tmp"
     else
       mv "$tmp" "$frag"; chmod 644 "$frag"
-      echo "[$name] $(rel "$frag") <- $conf"
+      log_ok "$name: $(rel "$frag") <- $conf"
     fi
   else
-    echo "[$name] skip: no status line in $conf"
+    log_fail "$name: skip: no status line in $conf"
   fi
   for pair in $files; do
     repo_file="$repo_dir/$name/${pair%%:*}"
     live="${pair#*:}"
     if [ ! -f "$live" ]; then
-      echo "[$name] skip: $live not found"
+      log_fail "$name: skip: $live not found"
     elif [ -f "$repo_file" ] && cmp -s "$live" "$repo_file"; then
-      echo "[$name] $(rel "$repo_file") unchanged"
+      log_info "$name: $(rel "$repo_file") unchanged"
     else
       cp "$live" "$repo_file"
-      echo "[$name] $(rel "$repo_file") <- $live"
+      log_ok "$name: $(rel "$repo_file") <- $live"
     fi
   done
 }
@@ -193,9 +194,9 @@ backup_one() {
 apply_one() {
   local name="$1" tmp pair repo_file live
   if [ ! -f "$frag" ]; then
-    echo "[$name] skip: $(rel "$frag") not in repo"
+    log_fail "$name: skip: $(rel "$frag") not in repo"
   elif has_live_fragment && cmp -s <(live_fragment) "$frag"; then
-    echo "[$name] $conf unchanged"
+    log_info "$name: $conf unchanged"
   else
     mkdir -p "$(dirname "$conf")"
     local base="$conf"
@@ -211,21 +212,21 @@ apply_one() {
     if [ "$base" != "$conf" ]; then rm -f "$base"; else save_bak "$conf"; fi
     cat "$tmp" >"$conf"
     rm -f "$tmp"
-    echo "[$name] $conf <- $(rel "$frag")"
+    log_ok "$name: $conf <- $(rel "$frag")"
   fi
   for pair in $files; do
     repo_file="$repo_dir/$name/${pair%%:*}"
     live="${pair#*:}"
     if [ ! -f "$repo_file" ]; then
-      echo "[$name] skip: $(rel "$repo_file") not in repo"
+      log_fail "$name: skip: $(rel "$repo_file") not in repo"
     elif [ -f "$live" ] && cmp -s "$repo_file" "$live"; then
-      echo "[$name] $live unchanged"
+      log_info "$name: $live unchanged"
     else
       mkdir -p "$(dirname "$live")"
       if [ -f "$live" ]; then save_bak "$live"; fi
       cp "$repo_file" "$live"
       chmod +x "$live"
-      echo "[$name] $live <- $(rel "$repo_file")"
+      log_ok "$name: $live <- $(rel "$repo_file")"
     fi
   done
 }
@@ -235,9 +236,9 @@ diff_pair() {
   [ -f "$a" ] || a=/dev/null
   [ -f "$b" ] || b=/dev/null
   if cmp -s "$a" "$b"; then
-    echo "[$name] $label in sync"
+    log_info "$name: $label in sync"
   else
-    echo "[$name] $label differs (--- repo, +++ live)"
+    log_info "$name: $label differs (--- repo, +++ live)"
     diff -u "$a" "$b" || true
   fi
 }
@@ -260,15 +261,15 @@ case "$cmd" in
   backup | apply | diff) ;;
   -h | --help | help) usage 0 ;;
   *)
-    echo "unknown command: $cmd" >&2
+    log_fail "unknown command: $cmd"
     usage 1
     ;;
 esac
-command -v jq >/dev/null || { echo "jq is required" >&2; exit 1; }
+command -v jq >/dev/null || { log_fail "jq is required"; exit 1; }
 
 selected="${*:-$agents}"
 for name in $selected; do
-  load_spec "$name" || { echo "unknown agent: $name (choose from: $agents)" >&2; exit 1; }
+  load_spec "$name" || { log_fail "unknown agent: $name (choose from: $agents)"; exit 1; }
 done
 for name in $selected; do
   load_spec "$name"
