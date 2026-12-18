@@ -58,15 +58,51 @@ usage() {
 
 rel() { echo "${1#"$repo_dir"/}"; }
 
-# --- TOML: one table's matching keys, by line (multi-line arrays followed) ---
+# --- TOML: one table's matching keys, by line (multi-line values followed) ---
 # Shared awk prelude: tracks the current table and multi-line values.
+# scan() walks a value the way TOML reads it, so brackets inside strings
+# ("...", '...', """...""", '''...''') and after a # comment are not counted.
+# `depth` (open arrays/inline tables) and `mode` (inside a multi-line string)
+# carry across lines; a value continues while either is non-zero.
 toml_awk_lib='
+BEGIN { q = "\047"; qqq = q q q; dq = "\""; dqqq = dq dq dq }
 function is_header(l) { return l ~ /^[ \t]*\[[^=,]*\][ \t]*(#.*)?$/ }
 function header_name(l,   h) {
   h = l; sub(/^[ \t]*\[+/, "", h); sub(/\]+[ \t]*(#.*)?$/, "", h); gsub(/[ \t]/, "", h); return h
 }
-function depth_of(l,   o, c) { o = gsub(/\[/, "[", l); c = gsub(/\]/, "]", l); return o - c }
+function is_any_key(l) { return l ~ /^[ \t]*[A-Za-z0-9_.\"\047-]+[ \t]*=/ }
 function is_key(l) { return l ~ ("^[ \t]*(" K ")[ \t]*=") }
+function in_value() { return depth > 0 || mode > 0 }
+function start_value(l,   v) { depth = 0; mode = 0; v = l; sub(/^[^=]*=/, "", v); scan(v) }
+function scan(l,   i, n, c) {
+  n = length(l); i = 1
+  while (i <= n) {
+    c = substr(l, i, 1)
+    if (mode == 1) {
+      if (c == "\\") { i += 2; continue }
+      if (substr(l, i, 3) == dqqq) { mode = 0; i += 3; continue }
+      i++; continue
+    }
+    if (mode == 2) {
+      if (substr(l, i, 3) == qqq) { mode = 0; i += 3; continue }
+      i++; continue
+    }
+    if (c == "#") return
+    if (substr(l, i, 3) == dqqq) { mode = 1; i += 3; continue }
+    if (substr(l, i, 3) == qqq) { mode = 2; i += 3; continue }
+    if (c == dq) {
+      for (i++; i <= n; i++) { c = substr(l, i, 1); if (c == "\\") { i++; continue } if (c == dq) break }
+      i++; continue
+    }
+    if (c == q) {
+      for (i++; i <= n && substr(l, i, 1) != q; i++) ;
+      i++; continue
+    }
+    if (c == "[" || c == "{") depth++
+    else if (c == "]" || c == "}") depth--
+    i++
+  }
+}
 '
 
 # Print "[table]" and the matching key lines of conf.
@@ -74,9 +110,9 @@ toml_extract() {
   local conf="$1" table="$2" keys="$3"
   echo "[$table]"
   awk -v T="$table" -v K="$keys" "$toml_awk_lib"'
-    depth > 0 { print; depth += depth_of($0); next }
+    in_value() { if (keep) print; scan($0); next }
     is_header($0) { intable = ($0 !~ /^[ \t]*\[\[/ && header_name($0) == T); next }
-    intable && is_key($0) { print; v = $0; sub(/^[^=]*=/, "", v); depth = depth_of(v) }
+    is_any_key($0) { keep = intable && is_key($0); if (keep) print; start_value($0) }
   ' "$conf"
 }
 
@@ -88,15 +124,15 @@ toml_merge() {
       while ((getline l < FR) > 0) if (!is_header(l) && l !~ /^[ \t]*$/) body = body l "\n"
       close(FR)
     }
-    depth > 0 { if (!drop) print; depth += depth_of($0); next }
+    in_value() { if (!drop) print; scan($0); next }
     is_header($0) {
       intable = ($0 !~ /^[ \t]*\[\[/ && header_name($0) == T)
       print
       if (intable && !done) { printf "%s", body; done = 1 }
       next
     }
-    intable && is_key($0) { drop = 1; v = $0; sub(/^[^=]*=/, "", v); depth = depth_of(v); next }
-    { drop = 0; print }
+    is_any_key($0) { drop = intable && is_key($0); if (!drop) print; start_value($0); next }
+    { print }
     END { if (!done) printf "\n[%s]\n%s", T, body }
   ' "$conf"
 }
