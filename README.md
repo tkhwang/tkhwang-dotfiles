@@ -1,6 +1,23 @@
 # tkhwang-dotfiles
 
 
+## Apply
+
+```bash
+./apply.sh             # apply every section, in order
+./apply.sh script      # only the named sections
+./apply.sh --list      # list sections
+```
+
+Each section prints a bold `[*] <section> ────` line, after a blank line, and then one line per step: `[*]` information, `[+]` positive (changed or succeeded), `[-]` negative (failed). A failing section does not stop the rest; the exit status is 1 if any failed. Sections are listed in `sections=(...)` in [`apply.sh`](apply.sh); output helpers are in [`lib/log.sh`](lib/log.sh).
+
+| section | runs |
+| ------- | ---- |
+| script | `./shell/apply.sh` |
+| coding-agent/statusline | `./coding-agent/statusline/statusline.sh apply` |
+| coding-agent/mco | `./coding-agent/mco/apply.sh` |
+| terminal/herdr | `./terminal/herdr/apply.sh` |
+
 ## Install basic
 
 - homebrew
@@ -25,10 +42,10 @@ brew install --cask warp
 
 ## Herdr
 
-[Herdr](https://herdr.dev) config lives in [`herdr/config.toml`](herdr/config.toml) and is symlinked into `~/.config/herdr/config.toml`, so herdr updates can't silently wipe customizations — any drift shows up in `git status`.
+[Herdr](https://herdr.dev) config lives in [`terminal/herdr/config.toml`](terminal/herdr/config.toml) and is symlinked into `~/.config/herdr/config.toml`, so herdr updates can't silently wipe customizations — any drift shows up in `git status`.
 
 ```bash
-./herdr/apply.sh   # backup existing file, symlink, validate, reload
+./terminal/herdr/apply.sh   # backup existing file, symlink, validate, reload
 ```
 
 Notable customizations (herdr >= 0.8.2):
@@ -38,7 +55,7 @@ Notable customizations (herdr >= 0.8.2):
 
 ## Herdr app
 
-The [Herdr app](https://herdr.dev/core/) setup lives in [tkhwang-herdr-mods](https://github.com/tkhwang/tkhwang-herdr-mods). The split: whatever installs into `~/.config/herdr-app` (mods, `layouts/main-dev.json`, `settings.json`, `keys.json`) belongs there, and everything else stays here, including [`herdr/`](herdr/), which is the herdr TUI config.
+The [Herdr app](https://herdr.dev/core/) setup lives in [tkhwang-herdr-mods](https://github.com/tkhwang/tkhwang-herdr-mods). The split: whatever installs into `~/.config/herdr-app` (mods, `layouts/main-dev.json`, `settings.json`, `keys.json`) belongs there, and everything else stays here, including [`terminal/herdr/`](terminal/herdr/), which is the herdr TUI config.
 
 The two repos share one file format. `herdr-dev.sh watch` writes `~/.local/state/herdr-dev/<folder path>.json`, and `ports.js` in the `better-spaces` mod (used by `main-dev`) and its fallback `spaces-dev` reads it. A change to that JSON's fields needs both repos changed together.
 
@@ -50,10 +67,10 @@ The dev-tab scripts in [`scripts/projects/fullstack-multi-repo/`](scripts/projec
 
 ## mco
 
-[mco](https://github.com/mco-org/mco) workflow helpers live in [`mco/mco-workflow.zsh`](mco/mco-workflow.zsh), symlinked to `~/.mco-workflow.zsh` and sourced from `~/.zshrc`.
+[mco](https://github.com/mco-org/mco) workflow helpers live in [`coding-agent/mco/mco-workflow.zsh`](coding-agent/mco/mco-workflow.zsh), symlinked to `~/.mco-workflow.zsh` and sourced from `~/.zshrc`.
 
 ```bash
-./mco/apply.sh   # backup existing file, symlink, add source line to ~/.zshrc
+./coding-agent/mco/apply.sh   # backup existing file, symlink, add source line to ~/.zshrc
 ```
 
 Workflow: spec → 접근안 수집 (mco) → plan 작성 (claude) → plan review (mco) → plan 보강 (claude) → 구현 (mco) → 구현 리뷰 (mco). Providers are always the first argument.
@@ -69,7 +86,7 @@ mco-code-review codex,grok main --plan plans/auth.md  # review git diff vs base 
 
 ## Coding agent status lines
 
-Status line settings of coding agents live in [`statusline/`](statusline/), one folder per agent. Only the status line part of each config file is stored, and `apply` replaces only that part, so the rest of the config (projects, trust, MCP, …) stays machine-local. Scripts are copied as whole files.
+Status line settings of coding agents live in [`coding-agent/statusline/`](coding-agent/statusline/), one folder per agent. Only the status line part of each config file is stored, and `apply` replaces only that part, so the rest of the config (projects, trust, MCP, …) stays machine-local. Scripts are copied as whole files.
 
 | agent  | config part (repo file)                                      | script                                            |
 | ------ | ------------------------------------------------------------ | ------------------------------------------------- |
@@ -78,9 +95,9 @@ Status line settings of coding agents live in [`statusline/`](statusline/), one 
 | grok   | `[ui.status_line]` in `~/.grok/config.toml` (`statusline.toml`) | `~/.grok/statusline.sh`                           |
 
 ```bash
-./statusline/statusline.sh backup [claude|codex|grok ...]   # ~ -> repo
-./statusline/statusline.sh apply  [claude|codex|grok ...]   # repo -> ~, changed files saved as .bak-<timestamp>
-./statusline/statusline.sh diff   [claude|codex|grok ...]   # repo vs ~
+./coding-agent/statusline/statusline.sh backup [claude|codex|grok ...]   # ~ -> repo
+./coding-agent/statusline/statusline.sh apply  [claude|codex|grok ...]   # repo -> ~, changed files saved as .bak-<timestamp>
+./coding-agent/statusline/statusline.sh diff   [claude|codex|grok ...]   # repo vs ~
 ```
 
 No agent name means every agent. Needs `jq`.
@@ -96,16 +113,10 @@ Claude's `statusLine` points to the Workbranch Companion wrapper (`~/Library/App
 
 ## Shell script
 
-### Add custom cd function to .zshrc
+Shell functions live in [`shell/shell.zsh`](shell/shell.zsh), symlinked to `~/.tkhwang-shell.zsh` and sourced from `~/.zshrc`. Edit the repo file, not `~/.zshrc`.
 
 ```bash
-# Display the current path after changing the directory (cd).
-function cd { builtin cd $* && pwd && ls -lF; }
+./shell/apply.sh   # backup existing file, symlink, remove old inline cd from ~/.zshrc, add source line
 ```
 
-
-```bash
-echo -e '# Display the current path after changing the directory (cd).\nfunction cd { builtin cd $* && pwd && ls -lF; }' >> ~/.zshrc
-```
-
-Or add the function manually.
+- `cd` — after changing the directory, prints `pwd` and `eza -lF`, but only when a person types it in a terminal: it stays quiet when stdout is not a terminal (scripts, pipes) or inside Claude Code (`$CLAUDECODE`). Exit status is `cd`'s own, so `cd dir && ...` in scripts is unaffected.
