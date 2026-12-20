@@ -1,3 +1,4 @@
 [tui]
 status_line_use_colors = true
 status_line = ["model-with-reasoning", "git-branch", "context-remaining", "five-hour-limit", "weekly-limit", "model"]
+status_line_provider = { server = "tkhwang-statusline", tool = "statusline" }

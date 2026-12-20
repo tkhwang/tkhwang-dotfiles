@@ -86,12 +86,12 @@ mco-code-review codex,grok main --plan plans/auth.md  # review git diff vs base 
 
 ## Coding agent status lines
 
-Status line settings of coding agents live in [`coding-agent/statusline/`](coding-agent/statusline/), one folder per agent. Only the status line part of each config file is stored, and `apply` replaces only that part, so the rest of the config (projects, trust, MCP, …) stays machine-local. Scripts are copied as whole files.
+Status line settings of coding agents live in [`coding-agent/statusline/`](coding-agent/statusline/), one folder per agent. Only the status line part of each config file is stored, and `apply` replaces only that part, so the rest of the config (projects, trust, unrelated MCP servers, …) stays machine-local. Scripts are copied as whole files.
 
 | agent  | config part (repo file)                                      | script                                            |
 | ------ | ------------------------------------------------------------ | ------------------------------------------------- |
-| claude | `.statusLine` in `~/.claude/settings.json` (`statusline.json`) | `~/.claude/statusline-command.sh`                 |
-| codex  | `[tui] status_line*` in `~/.codex/config.toml` (`statusline.toml`) | — (built-in items)                                |
+| claude | `.statusLine` in `~/.claude/settings.json` (`statusline.json`) | `~/.claude/statusline-command.sh`, `~/.claude/statusline-repo-first.sh` |
+| codex  | `[tui] status_line, status_line_use_colors, status_line_provider` in `~/.codex/config.toml` (`statusline.toml`) | Optional `codex/statusline.py` provider|
 | grok   | `[ui.status_line]` in `~/.grok/config.toml` (`statusline.toml`) | `~/.grok/statusline.sh`                           |
 
 ```bash
@@ -102,7 +102,13 @@ Status line settings of coding agents live in [`coding-agent/statusline/`](codin
 
 No agent name means every agent. Needs `jq`.
 
-Claude's `statusLine` points to the Workbranch Companion wrapper (`~/Library/Application Support/dev.tkhwang.workbranch.companion/claude-statusline.sh`), which records rate limits and then runs `bash ~/.claude/statusline-command.sh`. The wrapper is installed by the app (Settings > Claude Limits), so it is not stored here; on a machine without the app, point `statusLine.command` at `bash ~/.claude/statusline-command.sh` instead.
+Claude runs `bash ~/.claude/statusline-repo-first.sh` directly.
+
+### Codex footer
+
+Use Codex CLI 0.179.0 or later, where custom status lines are on by default. Run `./coding-agent/statusline/statusline.sh apply codex` with Python 3 installed. When the saved provider is `tkhwang-statusline`, apply sets its MCP command and arguments using the current checkout path. Keep the checkout in place or rerun apply after moving it.
+
+Start a new Codex CLI session. The custom footer shows available fields in one row, wrapping on narrow terminals. For example, `repo │ main │ GPT-5.5 │ medium │ ctx 20% │ 5h 32% (2h10m) │ 7d 13% (4h05m)`. Percentages show usage and turn yellow at 50% and red at 80%. Times indicate how long until each limit resets. Select **Default status line** to switch back. Run `./coding-agent/statusline/statusline.sh backup codex` to save a new selection.
 
 ## Font
 

@@ -30,14 +30,14 @@ load_spec() {
       conf="$HOME/.claude/settings.json"
       frag=statusline.json
       sel=statusLine
-      files="statusline-command.sh:$HOME/.claude/statusline-command.sh"
+      files="statusline-command.sh:$HOME/.claude/statusline-command.sh statusline-repo-first.sh:$HOME/.claude/statusline-repo-first.sh"
       ;;
     codex)
       kind=toml
       conf="$HOME/.codex/config.toml"
       frag=statusline.toml
       sel=tui
-      keys='status_line[A-Za-z0-9_]*'
+      keys='status_line(_use_colors|_provider)?'
       ;;
     grok)
       kind=toml
@@ -57,7 +57,12 @@ usage() {
   exit "${1:-0}"
 }
 
-rel() { echo "${1#"$repo_dir"/}"; }
+rel() {
+  case "$1" in
+    "$repo_dir"/*) echo "${1#"$repo_dir"/}" ;;
+    *) echo "$sel" ;;
+  esac
+}
 
 # --- TOML: one table's matching keys, by line (multi-line values followed) ---
 # Shared awk prelude: tracks the current table and multi-line values.
@@ -156,6 +161,8 @@ has_live_fragment() {
 
 save_bak() {
   local bak="$1.bak-$stamp"
+  # Both Codex tables can change in a single apply. Keep the original backup.
+  if [ -f "$bak" ]; then return 0; fi
   cp -p "$1" "$bak"
   log_info "saved $bak"
 }
@@ -274,4 +281,19 @@ done
 for name in $selected; do
   load_spec "$name"
   "${cmd}_one" "$name"
+
+  # Generate only the bundled server's launch settings for this checkout.
+  if [ "$name" = codex ] && [ "$cmd" != backup ] && [ -f "$frag" ] &&
+     grep -Eq '^[[:space:]]*status_line_provider[[:space:]]*=.*"tkhwang-statusline"' "$frag"; then
+    sel=mcp_servers.tkhwang-statusline
+    keys='command|args'
+    frag="$(mktemp)"
+    {
+      echo "[$sel]"
+      echo 'command = "python3"'
+      printf 'args = ["-u", %s]\n' "$(jq -Rn --arg path "$repo_dir/codex/statusline.py" '$path')"
+    } >"$frag"
+    "${cmd}_one" "$name-provider"
+    rm -f "$frag"
+  fi
 done
