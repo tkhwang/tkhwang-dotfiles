@@ -30,7 +30,7 @@ load_spec() {
       conf="$HOME/.claude/settings.json"
       frag=statusline.json
       sel=statusLine
-      files="statusline-command.sh:$HOME/.claude/statusline-command.sh"
+      files="statusline-command.sh:$HOME/.claude/statusline-command.sh statusline-repo-first.sh:$HOME/.claude/statusline-repo-first.sh"
       ;;
     codex)
       kind=toml
