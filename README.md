@@ -106,7 +106,7 @@ Claude runs `bash ~/.claude/statusline-repo-first.sh` directly.
 
 ### Codex footer
 
-Run `./coding-agent/statusline/statusline.sh apply codex` with Python 3 installed. When the saved provider is `tkhwang-statusline`, apply sets its MCP command and arguments using the current checkout path. Keep the checkout in place or rerun apply after moving it.
+Use Codex CLI 0.179.0 or later, where custom status lines are on by default. Run `./coding-agent/statusline/statusline.sh apply codex` with Python 3 installed. When the saved provider is `tkhwang-statusline`, apply sets its MCP command and arguments using the current checkout path. Keep the checkout in place or rerun apply after moving it.
 
 Start a new Codex CLI session. The custom footer shows available fields in one row, wrapping on narrow terminals. For example, `repo │ main │ GPT-5.5 │ medium │ ctx 20% │ 5h 32% (2h10m) │ 7d 13% (4h05m)`. Percentages show usage and turn yellow at 50% and red at 80%. Times indicate how long until each limit resets. Select **Default status line** to switch back. Run `./coding-agent/statusline/statusline.sh backup codex` to save a new selection.
 
